@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Calificar Vendedor</title>
+</head>
+<body>
+    <h1>Calificar a {{ propietario.nombre }}</h1>
+
+    <form method="post">
+        {% csrf_token %}
+        {{ form.as_p }}
+        <button type="submit">Enviar calificación</button>
+    </form>
+
+    <a href="{% url 'inicio' %}">Volver</a>
+</body>
+</html>
+<!--<h2>Calificar al vendedor: {{ propietario.nombre }}</h2>
+<form method="post">
+    {% csrf_token %}
+    {{ form.as_p }}
+    <button type="submit">Enviar calificación</button>
+</form>-->

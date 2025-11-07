@@ -1,0 +1,380 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Carga de Imágenes de Propiedad</title>
+    <style>
+        .image-upload-section {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 20px auto;
+            padding: 20px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            background-color: #f9f9f9;
+        }
+        
+        .drag-drop-area {
+            border: 2px dashed #ccc;
+            border-radius: 8px;
+            padding: 30px;
+            text-align: center;
+            margin-bottom: 20px;
+            background-color: #fff;
+            transition: all 0.3s;
+        }
+        
+        .drag-drop-area.active {
+            border-color: #4CAF50;
+            background-color: #f0fff0;
+        }
+        
+        .btn-select {
+            background-color: #4CAF50;
+            color: white;
+            padding: 10px 15px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 16px;
+            margin: 10px 0;
+        }
+        
+        .btn-select:hover {
+            background-color: #45a049;
+        }
+        
+        .file-info {
+            color: #666;
+            font-size: 14px;
+        }
+        
+        .image-preview {
+            margin-top: 20px;
+        }
+        
+        .preview-title {
+            font-weight: bold;
+            margin-bottom: 10px;
+        }
+        
+        .thumbnails-container {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+        
+        .thumbnail {
+            position: relative;
+            width: 100px;
+            height: 100px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            overflow: hidden;
+        }
+        
+        .thumbnail img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+        
+        .thumbnail .delete-btn {
+            position: absolute;
+            top: 5px;
+            right: 5px;
+            background-color: #ff4444;
+            color: white;
+            border: none;
+            border-radius: 50%;
+            width: 20px;
+            height: 20px;
+            font-size: 12px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+        
+        .thumbnail .delete-btn:hover {
+            background-color: #cc0000;
+        }
+        
+        .upload-actions {
+            margin-top: 20px;
+            display: flex;
+            justify-content: flex-end;
+            gap: 10px;
+        }
+        
+        .btn-upload, .btn-cancel {
+            padding: 10px 20px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 16px;
+        }
+        
+        .btn-upload {
+            background-color: #2196F3;
+            color: white;
+        }
+        
+        .btn-upload:hover {
+            background-color: #0b7dda;
+        }
+        
+        .btn-cancel {
+            background-color: #f44336;
+            color: white;
+        }
+        
+        .btn-cancel:hover {
+            background-color: #d32f2f;
+        }
+        
+        .error-message {
+            color: #f44336;
+            margin-top: 5px;
+            font-size: 14px;
+        }
+        
+        .thumbnail.dragging {
+            opacity: 0.5;
+            border: 2px dashed #4CAF50;
+        }
+    </style>
+</head>
+<body>
+    <div class="image-upload-section">
+        <h3>Imágenes de la Propiedad</h3>
+        
+        <div class="upload-options">
+            <div class="drag-drop-area" id="dragDropArea">
+                <p>Arrastra y suelta tus imágenes aquí</p>
+                <p>o</p>
+                <input type="file" id="propertyImages" name="propertyImages" multiple accept="image/jpeg, image/png" style="display: none;">
+                <button class="btn-select" onclick="document.getElementById('propertyImages').click()">Seleccionar imágenes</button>
+                <p class="file-info">Máximo 10 imágenes (JPEG/PNG, 5MB cada una)</p>
+            </div>
+        </div>
+        
+        <div class="image-preview">
+            <p class="preview-title">Imágenes seleccionadas (<span id="imageCount">0</span>/10):</p>
+            <div class="thumbnails-container" id="thumbnailsContainer">
+                <!-- Las miniaturas aparecerán aquí -->
+            </div>
+            <p id="errorMessage" class="error-message"></p>
+        </div>
+        
+        <div class="upload-actions">
+            <button type="button" class="btn-upload" id="uploadBtn">Subir imágenes</button>
+            <button type="button" class="btn-cancel" id="cancelBtn">Cancelar</button>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            const MAX_IMAGES = 10;
+            const MAX_SIZE_MB = 5;
+            const MAX_SIZE_BYTES = MAX_SIZE_MB * 1024 * 1024;
+            
+            const dragDropArea = document.getElementById('dragDropArea');
+            const fileInput = document.getElementById('propertyImages');
+            const thumbnailsContainer = document.getElementById('thumbnailsContainer');
+            const imageCountSpan = document.getElementById('imageCount');
+            const errorMessage = document.getElementById('errorMessage');
+            const uploadBtn = document.getElementById('uploadBtn');
+            const cancelBtn = document.getElementById('cancelBtn');
+            
+            let images = [];
+            let draggedItem = null;
+            
+            // Eventos para drag and drop
+            dragDropArea.addEventListener('dragover', function(e) {
+                e.preventDefault();
+                dragDropArea.classList.add('active');
+            });
+            
+            dragDropArea.addEventListener('dragleave', function() {
+                dragDropArea.classList.remove('active');
+            });
+            
+            dragDropArea.addEventListener('drop', function(e) {
+                e.preventDefault();
+                dragDropArea.classList.remove('active');
+                
+                if (e.dataTransfer.files.length) {
+                    handleFiles(e.dataTransfer.files);
+                }
+            });
+            
+            // Evento para selección manual de archivos
+            fileInput.addEventListener('change', function() {
+                if (this.files.length) {
+                    handleFiles(this.files);
+                    this.value = ''; // Resetear el input para permitir seleccionar los mismos archivos otra vez
+                }
+            });
+            
+            // Función para manejar los archivos seleccionados
+            function handleFiles(files) {
+                errorMessage.textContent = '';
+                
+                // Verificar si excede el límite máximo
+                if (images.length + files.length > MAX_IMAGES) {
+                    errorMessage.textContent = `Solo puedes subir un máximo de ${MAX_IMAGES} imágenes.`;
+                    return;
+                }
+                
+                for (let i = 0; i < files.length; i++) {
+                    const file = files[i];
+                    
+                    // Validar tipo de archivo
+                    if (!file.type.match('image/jpeg') && !file.type.match('image/png')) {
+                        errorMessage.textContent = 'Solo se permiten imágenes JPEG o PNG.';
+                        continue;
+                    }
+                    
+                    // Validar tamaño de archivo
+                    if (file.size > MAX_SIZE_BYTES) {
+                        errorMessage.textContent = `La imagen ${file.name} excede el tamaño máximo de ${MAX_SIZE_MB}MB.`;
+                        continue;
+                    }
+                    
+                    // Crear objeto URL para previsualización
+                    const imageUrl = URL.createObjectURL(file);
+                    
+                    // Agregar a la lista de imágenes
+                    images.push({
+                        file: file,
+                        url: imageUrl,
+                        name: file.name
+                    });
+                }
+                
+                updateThumbnails();
+                updateImageCount();
+            }
+            
+            // Función para actualizar las miniaturas
+            function updateThumbnails() {
+                thumbnailsContainer.innerHTML = '';
+                
+                images.forEach((image, index) => {
+                    const thumbnail = document.createElement('div');
+                    thumbnail.className = 'thumbnail';
+                    thumbnail.draggable = true;
+                    thumbnail.dataset.index = index;
+                    
+                    thumbnail.innerHTML = `
+                        <img src="${image.url}" alt="${image.name}">
+                        <button class="delete-btn" data-index="${index}">×</button>
+                    `;
+                    
+                    thumbnailsContainer.appendChild(thumbnail);
+                    
+                    // Evento para eliminar imagen
+                    const deleteBtn = thumbnail.querySelector('.delete-btn');
+                    deleteBtn.addEventListener('click', function(e) {
+                        e.stopPropagation();
+                        const indexToRemove = parseInt(this.dataset.index);
+                        removeImage(indexToRemove);
+                    });
+                    
+                    // Eventos para drag and drop de miniaturas
+                    thumbnail.addEventListener('dragstart', function(e) {
+                        draggedItem = this;
+                        this.classList.add('dragging');
+                        e.dataTransfer.effectAllowed = 'move';
+                        e.dataTransfer.setData('text/html', this.innerHTML);
+                    });
+                    
+                    thumbnail.addEventListener('dragend', function() {
+                        this.classList.remove('dragging');
+                    });
+                    
+                    thumbnail.addEventListener('dragover', function(e) {
+                        e.preventDefault();
+                        e.dataTransfer.dropEffect = 'move';
+                    });
+                    
+                    thumbnail.addEventListener('drop', function(e) {
+                        e.preventDefault();
+                        if (draggedItem !== this) {
+                            const fromIndex = parseInt(draggedItem.dataset.index);
+                            const toIndex = parseInt(this.dataset.index);
+                            
+                            // Reordenar el array
+                            const movedItem = images[fromIndex];
+                            images.splice(fromIndex, 1);
+                            images.splice(toIndex, 0, movedItem);
+                            
+                            updateThumbnails();
+                        }
+                    });
+                });
+            }
+            
+            // Función para eliminar una imagen
+            function removeImage(index) {
+                // Liberar la URL del objeto
+                URL.revokeObjectURL(images[index].url);
+                
+                // Eliminar del array
+                images.splice(index, 1);
+                
+                updateThumbnails();
+                updateImageCount();
+            }
+            
+            // Función para actualizar el contador de imágenes
+            function updateImageCount() {
+                imageCountSpan.textContent = images.length;
+                
+                // Deshabilitar botón de subir si no hay imágenes
+                uploadBtn.disabled = images.length === 0;
+            }
+            
+            // Evento para el botón de subir
+            uploadBtn.addEventListener('click', function() {
+                if (images.length === 0) {
+                    errorMessage.textContent = 'No hay imágenes para subir.';
+                    return;
+                }
+                
+                // Aquí iría la lógica para subir las imágenes al servidor
+                alert(`Se subirán ${images.length} imágenes al servidor.`);
+                console.log('Imágenes a subir:', images);
+                
+                // Simulación de subida exitosa
+                images.forEach(image => {
+                    URL.revokeObjectURL(image.url);
+                });
+                
+                images = [];
+                updateThumbnails();
+                updateImageCount();
+                errorMessage.textContent = 'Imágenes subidas correctamente.';
+            });
+            
+            // Evento para el botón de cancelar
+            cancelBtn.addEventListener('click', function() {
+                // Liberar todas las URLs de objetos
+                images.forEach(image => {
+                    URL.revokeObjectURL(image.url);
+                });
+                
+                images = [];
+                updateThumbnails();
+                updateImageCount();
+                errorMessage.textContent = '';
+            });
+            
+            // Inicializar contador
+            updateImageCount();
+        });
+    </script>
+</body>
+</html>

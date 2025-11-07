@@ -1,0 +1,90 @@
+<!--<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Publicaciones</title>
+    <style>
+        .publicacion {
+            margin-bottom: 30px;
+            padding: 15px;
+            border: 1px solid #ccc;
+            border-radius: 8px;
+        }
+
+        .foto-container {
+            margin-top: 10px;
+            display: inline-block;
+            border: 1px solid #ddd;
+            padding: 5px;
+            border-radius: 5px;
+        }
+
+        .foto-container img {
+            max-width: 200px;
+            height: auto;
+            display: block;
+        }
+    </style>
+</head>-->
+{% extends 'base.html' %}
+<body>
+    <h1>Publicaciones disponibles</h1>
+
+    {% if publicaciones %}
+        <ul>
+            {% for pub in publicaciones %}
+                <li class="publicacion">
+                    <strong>{{ pub.titulo }}</strong><br>
+                    Descripción: {{ pub.descripcion }}<br>
+                    Precio: ${{ pub.precio }}<br>
+                    Propietario: {{ pub.propietario.nombre }}<br>
+                    Teléfono del propietario: {{ pub.propietario.telefono }}<br>
+                    
+                    {% for foto in pub.fotos.all %}
+                        <div class="foto-container">
+                            <img src="{{ foto.imagen.url }}" alt="Imagen de {{ pub.titulo }}">
+                        </div>
+                    {% endfor %}
+                    <!--{% if user.is_authenticated and not user.propietario %}-->
+                    <!--<a href="{% url 'calificar_vendedor' pub.propietario.id %}">Calificar vendedor</a> -->
+                    <!--{% endif %}-->
+                    {% if user.is_authenticated %}
+                        <a href="{% url 'calificar_vendedor' pub.propietario.id %}">Calificar vendedor</a>
+                        {% else %}
+                        <a href="{% url 'registro' %}?next={% url 'calificar_vendedor' pub.propietario.id %}">
+                            Calificar vendedor
+                        </a>
+                    {% endif %}
+                    <details>
+                        <summary>Ver información del vendedor</summary>
+
+                        <p><strong>Tiempo de respuesta:</strong></p>
+                        <ul>
+                            {% for dato in pub.propietario.promedio_tiempo_respuesta %}
+                                <li>{{ dato.tiempo_respuesta }}: {{ dato.total }}</li>
+                            {% endfor %}
+                        </ul>
+
+                        <p><strong>Precisión de información:</strong></p>
+                        <ul>
+                            {% for dato in pub.propietario.promedio_precision_info %}
+                                <li>{{ dato.precision_info }}: {{ dato.total }}</li>
+                            {% endfor %}
+                        </ul>
+
+                        <p><strong>Atención al cliente:</strong></p>
+                        <ul>
+                            {% for dato in pub.propietario.promedio_atencion_cliente %}
+                                <li>{{ dato.atencion_cliente }}: {{ dato.total }}</li>
+                            {% endfor %}
+                        </ul>
+                    </details>
+                </li>
+            {% endfor %}
+        </ul>
+    {% else %}
+        <p>No hay publicaciones aún.</p>
+    {% endif %}
+    <a href="{% url 'agregar_publicacion' %}" class="btn-publicar">+ Agregar publicación</a>
+</body>
+</html>
